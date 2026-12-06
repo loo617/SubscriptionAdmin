@@ -12,12 +12,20 @@ pub fn run() {
         tauri_plugin_sql::Builder::default()
             .add_migrations(
                 DATABASE,
-                vec![Migration {
-                    version: 1,
-                    description: "create subscriptions",
-                    sql: include_str!("../migrations/0001_init.sql"),
-                    kind: MigrationKind::Up,
-                }],
+                vec![
+                    Migration {
+                        version: 1,
+                        description: "create subscriptions",
+                        sql: include_str!("../migrations/0001_init.sql"),
+                        kind: MigrationKind::Up,
+                    },
+                    Migration {
+                        version: 2,
+                        description: "remove token quota columns",
+                        sql: include_str!("../migrations/0002_remove_token_quota.sql"),
+                        kind: MigrationKind::Up,
+                    },
+                ],
             )
             .build(),
     );

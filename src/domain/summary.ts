@@ -1,5 +1,5 @@
 import { daysUntil, type Clock } from './time'
-import type { Subscription, TokenQuota } from './types'
+import type { Subscription } from './types'
 
 export function summarize(items: readonly Subscription[], clock: Clock) {
   const dueInMonth: { id: string; days: number }[] = []
@@ -19,8 +19,4 @@ export function summarize(items: readonly Subscription[], clock: Clock) {
   }
 
   return { dueInMonth, dueSoon, manual, amountCents }
-}
-
-export function quotaPercent(quota: TokenQuota): number {
-  return Math.round((quota.remaining / quota.total) * 100)
 }

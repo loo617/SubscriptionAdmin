@@ -433,6 +433,10 @@
   align-items: start;
   gap: 14px;
 }
+.sb-detail-grid[data-single='true'],
+.sb-editor-grid[data-single='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .sb-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

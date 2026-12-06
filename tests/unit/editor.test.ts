@@ -22,16 +22,17 @@ afterEach(() => {
 })
 
 describe('EditorView', () => {
-  it('hides and disables the fields that belong to the other type', async () => {
+  it('hides and disables server renewal fields when Token Plan is selected', async () => {
     const wrapper = await setup()
     try {
-      expect(wrapper.get('#sb-field-total').isVisible()).toBe(false)
-      expect(wrapper.get('#sb-form-token + fieldset').attributes('disabled')).toBeDefined()
+      expect(wrapper.find('#sb-form-token').exists()).toBe(false)
+      expect(wrapper.get('#sb-field-renew').isVisible()).toBe(true)
+      expect(wrapper.get('#sb-form-server + fieldset').attributes('disabled')).toBeUndefined()
+      expect(wrapper.get('.sb-editor-grid').attributes('data-single')).toBeUndefined()
       await wrapper.get('#sb-field-kind').setValue('token')
-      expect(wrapper.get('#sb-field-total').isVisible()).toBe(true)
-      expect(wrapper.get('#sb-form-token + fieldset').attributes('disabled')).toBeUndefined()
       expect(wrapper.get('#sb-field-renew').isVisible()).toBe(false)
       expect(wrapper.get('#sb-form-server + fieldset').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('.sb-editor-grid').attributes('data-single')).toBe('true')
     } finally {
       wrapper.unmount()
     }

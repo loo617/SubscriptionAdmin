@@ -1931,7 +1931,7 @@ html&gt;body{padding:0}&lt;/style&gt;
             &lt;div class=&quot;sb-page-heading sb-editor-heading&quot;&gt;
               &lt;h1 id=&quot;sb-editor-title&quot;&gt;新增订阅&lt;/h1&gt;
             &lt;/div&gt;
-            &lt;div class=&quot;sb-editor-grid&quot;&gt;
+            &lt;div class=&quot;sb-editor-grid&quot; data-editor-grid&gt;
               &lt;section class=&quot;sb-panel&quot; aria-labelledby=&quot;sb-form-basics&quot;&gt;
                 &lt;h2 id=&quot;sb-form-basics&quot;&gt;订阅信息&lt;/h2&gt;
                 &lt;div class=&quot;sb-field-grid&quot;&gt;
@@ -1980,34 +1980,6 @@ html&gt;body{padding:0}&lt;/style&gt;
                       &lt;option value=&quot;manual&quot;&gt;手动续费&lt;/option&gt;
                       &lt;option value=&quot;auto&quot;&gt;自动续费&lt;/option&gt;
                       &lt;option value=&quot;off&quot;&gt;到期不续费&lt;/option&gt;
-                    &lt;/select&gt;
-                  &lt;/label&gt;
-                &lt;/fieldset&gt;
-              &lt;/section&gt;
-
-              &lt;section class=&quot;sb-panel&quot; data-token-section aria-labelledby=&quot;sb-form-token&quot; hidden&gt;
-                &lt;h2 id=&quot;sb-form-token&quot;&gt;额度与重置&lt;/h2&gt;
-                &lt;fieldset class=&quot;sb-field-grid&quot; data-token-fields aria-labelledby=&quot;sb-form-token&quot; disabled&gt;
-                  &lt;label class=&quot;sb-field&quot;&gt;
-                    &lt;span&gt;总额度 &lt;small&gt;Credits&lt;/small&gt;&lt;/span&gt;
-                    &lt;input name=&quot;total&quot; type=&quot;number&quot; min=&quot;1&quot; max=&quot;9007199254740991&quot; step=&quot;1&quot; inputmode=&quot;numeric&quot; required&gt;
-                  &lt;/label&gt;
-                  &lt;label class=&quot;sb-field&quot;&gt;
-                    &lt;span&gt;剩余额度 &lt;small&gt;Credits&lt;/small&gt;&lt;/span&gt;
-                    &lt;input name=&quot;remaining&quot; type=&quot;number&quot; min=&quot;0&quot; max=&quot;9007199254740991&quot; step=&quot;1&quot; inputmode=&quot;numeric&quot; aria-describedby=&quot;sb-quota-error&quot; required&gt;
-                  &lt;/label&gt;
-                  &lt;p class=&quot;sb-field-error sb-field-wide&quot; id=&quot;sb-quota-error&quot; data-quota-error role=&quot;alert&quot; hidden&gt;&lt;/p&gt;
-                  &lt;label class=&quot;sb-field sb-field-wide&quot;&gt;
-                    &lt;span&gt;下次重置时间 &lt;small&gt;UTC+8&lt;/small&gt;&lt;/span&gt;
-                    &lt;input name=&quot;resetAt&quot; type=&quot;datetime-local&quot; min=&quot;1900-01-01T00:00&quot; max=&quot;9999-12-31T23:59&quot; required&gt;
-                  &lt;/label&gt;
-                  &lt;label class=&quot;sb-field sb-field-wide&quot;&gt;
-                    &lt;span&gt;重置周期 &lt;small&gt;选填&lt;/small&gt;&lt;/span&gt;
-                    &lt;select name=&quot;period&quot;&gt;
-                      &lt;option value=&quot;&quot;&gt;未设置&lt;/option&gt;
-                      &lt;option&gt;每日&lt;/option&gt;
-                      &lt;option&gt;每周&lt;/option&gt;
-                      &lt;option&gt;每月&lt;/option&gt;
                     &lt;/select&gt;
                   &lt;/label&gt;
                 &lt;/fieldset&gt;
@@ -2478,36 +2450,6 @@ html&gt;body{padding:0}&lt;/style&gt;
 #subscription-prototype .sb-fact dt { color: var(--sb-muted); font-size: 12px; }
 #subscription-prototype .sb-fact dd { font-size: 13px; font-weight: 630; font-variant-numeric: tabular-nums; }
 #subscription-prototype .sb-fact small { color: var(--sb-muted); font-size: 11px; font-weight: 450; white-space: nowrap; }
-#subscription-prototype .sb-quota-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; margin: 10px 0 12px; }
-#subscription-prototype .sb-quota-value strong {
-  font-size: clamp(28px, 5cqi, 43px);
-  font-weight: 645;
-  line-height: 1.05;
-  letter-spacing: -.045em;
-  font-variant-numeric: tabular-nums;
-}
-#subscription-prototype .sb-quota-value span { color: var(--sb-muted); font-size: 12px; }
-#subscription-prototype .sb-quota-meter {
-  height: 11px;
-  margin-bottom: 15px;
-  border-radius: 3px;
-  background:
-    linear-gradient(to right, var(--sb-accent) var(--sb-quota), var(--sb-soft) var(--sb-quota));
-  mask-image: repeating-linear-gradient(90deg, black 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
-}
-#subscription-prototype .sb-reset {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px;
-  border-radius: 8px;
-  color: var(--sb-ink);
-  background: var(--sb-paper);
-}
-#subscription-prototype .sb-reset svg { width: 16px; height: 16px; color: var(--sb-accent); }
-#subscription-prototype .sb-reset-text { display: grid; gap: 2px; }
-#subscription-prototype .sb-reset-text span { color: var(--sb-muted); font-size: 12px; }
-#subscription-prototype .sb-reset-text time { font-size: 13px; font-weight: 630; font-variant-numeric: tabular-nums; }
 
 #subscription-prototype .sb-action {
   display: inline-flex;
@@ -2560,6 +2502,10 @@ html&gt;body{padding:0}&lt;/style&gt;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: start;
   gap: 14px;
+}
+#subscription-prototype .sb-detail-grid[data-single=&quot;true&quot;],
+#subscription-prototype .sb-editor-grid[data-single=&quot;true&quot;] {
+  grid-template-columns: minmax(0, 1fr);
 }
 #subscription-prototype .sb-field-grid {
   display: grid;
@@ -2680,9 +2626,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const fields = Object.fromEntries([...form.elements].filter(field =&gt; field.name).map(field =&gt; [field.name, field]));
   const serverSection = root.querySelector(&#x27;[data-server-section]&#x27;);
   const serverFields = root.querySelector(&#x27;[data-server-fields]&#x27;);
-  const tokenSection = root.querySelector(&#x27;[data-token-section]&#x27;);
-  const tokenFields = root.querySelector(&#x27;[data-token-fields]&#x27;);
-  const quotaError = root.querySelector(&#x27;[data-quota-error]&#x27;);
+  const editorGrid = root.querySelector(&#x27;[data-editor-grid]&#x27;);
   const deviceButtons = [...root.querySelectorAll(&#x27;[data-device-choice]&#x27;)];
   const filterButtons = [...root.querySelectorAll(&#x27;[data-filter]&#x27;)];
   const today = new Date(&#x27;2026-11-28T00:00:00Z&#x27;);
@@ -2690,9 +2634,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const money = new Intl.NumberFormat(&#x27;zh-CN&#x27;, {
     minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: &#x27;stripIfInteger&#x27;
   });
-  const quantity = new Intl.NumberFormat(&#x27;zh-CN&#x27;);
   const cycles = [...fields.cycle.options].map(option =&gt; option.value);
-  const periods = [...fields.period.options].map(option =&gt; option.value);
   const renewalModes = {
     manual: [&#x27;待手动续费&#x27;, &#x27;warm&#x27;],
     auto: [&#x27;自动续费&#x27;, &#x27;green&#x27;],
@@ -2705,8 +2647,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     },
     {
       id: &#x27;atlas&#x27;, kind: &#x27;token&#x27;, name: &#x27;Atlas Token Plan&#x27;, context: &#x27;Pro 套餐&#x27;, amount: 99, cycle: &#x27;月付&#x27;,
-      expires: &#x27;2026-12-04&#x27;, renew: &#x27;auto&#x27;, charge: &#x27;2026-12-04&#x27;,
-      quota: { remaining: 28400, total: 50000, period: &#x27;每周&#x27;, reset: &#x27;2026-11-30&#x27;, hour: &#x27;00:00&#x27; }
+      expires: &#x27;2026-12-04&#x27;, renew: &#x27;auto&#x27;, charge: &#x27;2026-12-04&#x27;
     },
     {
       id: &#x27;singapore&#x27;, kind: &#x27;server&#x27;, name: &#x27;新加坡 VPS&#x27;, context: &#x27;测试环境&#x27;, amount: 68, cycle: &#x27;月付&#x27;,
@@ -2714,8 +2655,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     },
     {
       id: &#x27;nova&#x27;, kind: &#x27;token&#x27;, name: &#x27;Nova Token Plan&#x27;, context: &#x27;Team 套餐&#x27;, amount: 129, cycle: &#x27;月付&#x27;,
-      expires: &#x27;2026-12-15&#x27;, renew: &#x27;auto&#x27;, charge: &#x27;2026-12-14&#x27;,
-      quota: { remaining: 73000, total: 100000, period: &#x27;每月&#x27;, reset: &#x27;2026-12-15&#x27;, hour: &#x27;08:00&#x27; }
+      expires: &#x27;2026-12-15&#x27;, renew: &#x27;auto&#x27;, charge: &#x27;2026-12-14&#x27;
     },
     {
       id: &#x27;backup&#x27;, kind: &#x27;server&#x27;, name: &#x27;备份服务器&#x27;, context: &#x27;归档存储&#x27;, amount: 480, cycle: &#x27;年付&#x27;,
@@ -2812,27 +2752,8 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;/section&gt;`;
   }
 
-  function quotaPanel(quota) {
-    const percent = Math.round(quota.remaining / quota.total * 100);
-    return `&lt;section class=&quot;sb-panel&quot; aria-labelledby=&quot;sb-quota-title&quot;&gt;
-      &lt;div class=&quot;sb-panel-top&quot;&gt;
-        &lt;h2 id=&quot;sb-quota-title&quot;&gt;剩余额度&lt;/h2&gt;
-        ${chip(`剩余 ${percent}%`)}
-      &lt;/div&gt;
-      &lt;div class=&quot;sb-quota-value&quot;&gt;&lt;strong&gt;${quantity.format(quota.remaining)}&lt;/strong&gt;&lt;span&gt; / ${quantity.format(quota.total)} Credits&lt;/span&gt;&lt;/div&gt;
-      &lt;div class=&quot;sb-quota-meter&quot; role=&quot;meter&quot; aria-label=&quot;剩余额度&quot; aria-valuemin=&quot;0&quot; aria-valuemax=&quot;${quota.total}&quot;
-        aria-valuenow=&quot;${quota.remaining}&quot; aria-valuetext=&quot;剩余 ${quantity.format(quota.remaining)} Credits，占总额度 ${percent}%&quot; style=&quot;--sb-quota: ${percent}%&quot;&gt;&lt;/div&gt;
-      &lt;div class=&quot;sb-reset&quot;&gt;
-        ${icon(&#x27;rotate-ccw&#x27;)}
-        &lt;div class=&quot;sb-reset-text&quot;&gt;
-          &lt;span&gt;下次重置${quota.period ? &#x27; · &#x27; + quota.period : &#x27;&#x27;}&lt;/span&gt;
-          ${timeMarkup(quota.reset, true, quota.hour, true)}
-        &lt;/div&gt;
-      &lt;/div&gt;
-    &lt;/section&gt;`;
-  }
-
   function detailMarkup(plan) {
+    const isServer = plan.kind === &#x27;server&#x27;;
     return `&lt;div class=&quot;sb-detail-headline&quot;&gt;
       &lt;div class=&quot;sb-detail-heading&quot; data-kind=&quot;${plan.kind}&quot;&gt;
         ${serviceIcon(plan.kind)}
@@ -2840,15 +2761,15 @@ html&gt;body{padding:0}&lt;/style&gt;
       &lt;/div&gt;
       &lt;button type=&quot;button&quot; class=&quot;sb-action cursor-interaction&quot; data-edit&gt;${icon(&#x27;pencil&#x27;)}编辑订阅&lt;/button&gt;
     &lt;/div&gt;
-    &lt;div class=&quot;sb-detail-grid&quot;&gt;
-      ${plan.quota ? quotaPanel(plan.quota) : renewPanel(plan)}
+    &lt;div class=&quot;sb-detail-grid&quot;${isServer ? &#x27;&#x27; : &#x27; data-single=&quot;true&quot;&#x27;}&gt;
+      ${isServer ? renewPanel(plan) : &#x27;&#x27;}
       &lt;section class=&quot;sb-panel&quot; aria-labelledby=&quot;sb-billing-title&quot;&gt;
         &lt;h2 id=&quot;sb-billing-title&quot;&gt;订阅信息&lt;/h2&gt;
         &lt;dl class=&quot;sb-facts&quot;&gt;
           ${fact(&#x27;订阅周期&#x27;, plan.cycle)}
           ${fact(&#x27;每期金额&#x27;, &#x27;¥&#x27; + money.format(plan.amount))}
-          ${plan.quota ? fact(&#x27;服务到期&#x27;, timeMarkup(plan.expires, true, plan.expiryHour, Boolean(plan.expiryHour))) : &#x27;&#x27;}
-          ${plan.quota &amp;&amp; plan.charge ? fact(&#x27;预计扣款&#x27;, timeMarkup(plan.charge, true)) : &#x27;&#x27;}
+          ${!isServer ? fact(&#x27;服务到期&#x27;, timeMarkup(plan.expires, true, plan.expiryHour, Boolean(plan.expiryHour))) : &#x27;&#x27;}
+          ${!isServer &amp;&amp; plan.charge ? fact(&#x27;预计扣款&#x27;, timeMarkup(plan.charge, true)) : &#x27;&#x27;}
         &lt;/dl&gt;
       &lt;/section&gt;
     &lt;/div&gt;`;
@@ -2903,22 +2824,13 @@ html&gt;body{padding:0}&lt;/style&gt;
 
   function validateEditor() {
     fields.serviceName.setCustomValidity(fields.serviceName.value &amp;&amp; !fields.serviceName.value.trim() ? &#x27;请输入订阅名称。&#x27; : &#x27;&#x27;);
-    const inconsistent = !tokenFields.disabled &amp;&amp; fields.total.value !== &#x27;&#x27; &amp;&amp;
-      fields.remaining.value !== &#x27;&#x27; &amp;&amp; fields.remaining.valueAsNumber &gt; fields.total.valueAsNumber;
-    const message = inconsistent ? &#x27;剩余额度不能大于总额度。&#x27; : &#x27;&#x27;;
-    fields.remaining.setCustomValidity(message);
-    if (inconsistent) fields.remaining.setAttribute(&#x27;aria-invalid&#x27;, &#x27;true&#x27;);
-    else fields.remaining.removeAttribute(&#x27;aria-invalid&#x27;);
-    if (quotaError.textContent !== message) quotaError.textContent = message;
-    quotaError.hidden = !inconsistent;
   }
 
   function syncEditorKind() {
     const isServer = fields.kind.value === &#x27;server&#x27;;
     serverSection.hidden = !isServer;
     serverFields.disabled = !isServer;
-    tokenSection.hidden = isServer;
-    tokenFields.disabled = isServer;
+    editorGrid.dataset.single = String(!isServer);
     validateEditor();
   }
 
@@ -2933,11 +2845,6 @@ html&gt;body{padding:0}&lt;/style&gt;
       fields.amount.value = plan.amount;
       if (plan.kind === &#x27;server&#x27;) {
         fields.renew.value = plan.renew;
-      } else {
-        fields.total.value = plan.quota.total;
-        fields.remaining.value = plan.quota.remaining;
-        fields.resetAt.value = `${plan.quota.reset}T${plan.quota.hour}`;
-        fields.period.value = plan.quota.period;
       }
     }
     editorTitle.textContent = plan ? &#x27;编辑订阅&#x27; : &#x27;新增订阅&#x27;;
@@ -2967,13 +2874,6 @@ html&gt;body{padding:0}&lt;/style&gt;
       cycle: fields.cycle.value,
       amount: fields.amount.valueAsNumber
     };
-    if (kind === &#x27;token&#x27;) {
-      const [reset, hour] = fields.resetAt.value.split(&#x27;T&#x27;);
-      plan.quota = {
-        total: fields.total.valueAsNumber, remaining: fields.remaining.valueAsNumber,
-        reset, hour, period: fields.period.value
-      };
-    }
     if (previous?.charge &amp;&amp; previous.kind === kind &amp;&amp; previous.expires === expires &amp;&amp; renew === &#x27;auto&#x27;) {
       plan.charge = previous.charge;
     }
@@ -3002,11 +2902,8 @@ html&gt;body{padding:0}&lt;/style&gt;
         typeof plan.name !== &#x27;string&#x27; || typeof plan.context !== &#x27;string&#x27; ||
         !cycles.includes(plan.cycle) || !Number.isFinite(plan.amount) || plan.amount &lt; 0 ||
         !validDate(plan.expires) || !validHour(plan.expiryHour) || (plan.charge &amp;&amp; !validDate(plan.charge))) return false;
-    if (plan.kind === &#x27;server&#x27;) return !plan.quota;
-    const quota = plan.quota;
-    return quota &amp;&amp; Number.isSafeInteger(quota.total) &amp;&amp; quota.total &gt; 0 &amp;&amp;
-      Number.isSafeInteger(quota.remaining) &amp;&amp; quota.remaining &gt;= 0 &amp;&amp; quota.remaining &lt;= quota.total &amp;&amp;
-      periods.includes(quota.period) &amp;&amp; validDate(quota.reset) &amp;&amp; validHour(quota.hour);
+    if (plan.kind === &#x27;server&#x27;) return true;
+    return plan.renew === &#x27;auto&#x27;;
   }
 
   function restore(saved) {
@@ -3080,10 +2977,6 @@ html&gt;body{padding:0}&lt;/style&gt;
 
   function saveEditor() {
     validateEditor();
-    if (!quotaError.hidden) {
-      fields.remaining.focus();
-      return;
-    }
     if (!form.reportValidity()) return;
     const wasEditing = Boolean(state.plan);
     const plan = readEditor();

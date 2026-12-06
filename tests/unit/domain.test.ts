@@ -3,7 +3,7 @@ import { demoClock, demoSubscriptions } from '../../src/data/demo'
 import { formatCents } from '../../src/domain/format'
 import { createDraft, editorSchema, toSubscription } from '../../src/domain/schema'
 import { sortByExpiry } from '../../src/domain/sort'
-import { quotaPercent, summarize } from '../../src/domain/summary'
+import { summarize } from '../../src/domain/summary'
 import { dateAfter, daysUntil, fixedClock, fromInputValue } from '../../src/domain/time'
 import type { ServerSubscription, TokenSubscription } from '../../src/domain/types'
 
@@ -12,9 +12,6 @@ const server = demoSubscriptions.find(
 )!
 const atlas = demoSubscriptions.find(
   (item): item is TokenSubscription => item.kind === 'token' && item.id === 'atlas',
-)!
-const nova = demoSubscriptions.find(
-  (item): item is TokenSubscription => item.kind === 'token' && item.id === 'nova',
 )!
 
 describe('UTC+8 dates and sorting', () => {
@@ -56,8 +53,6 @@ describe('summary and formatting', () => {
       manual: 1,
       amountCents: 65600n,
     })
-    expect(quotaPercent(atlas.quota)).toBe(57)
-    expect(quotaPercent(nova.quota)).toBe(73)
   })
 
   it('includes day 0, 7 and 30 and excludes nonrenewing amounts', () => {
@@ -109,23 +104,12 @@ describe('subscription editor schema', () => {
     expect(editorSchema.safeParse({ ...serverDraft, name: '   ' }).success).toBe(false)
   })
 
-  it('validates quota bounds and requires both dates and times for Token Plans', () => {
-    expect(editorSchema.parse({ ...tokenDraft, remaining: '0' })).toMatchObject({ remaining: 0 })
-    const invalid = editorSchema.safeParse({ ...tokenDraft, total: '1', remaining: '2' })
-    expect(invalid.error?.issues[0]).toMatchObject({
-      path: ['remaining'],
-      message: '剩余额度不能大于总额度。',
+  it('requires both date and time for Token Plans', () => {
+    expect(editorSchema.parse({ ...tokenDraft, amount: '0' })).toMatchObject({
+      kind: 'token',
+      amount: 0,
     })
-    for (const patch of [
-      { total: '0' },
-      { remaining: '-1' },
-      { remaining: '0.1' },
-      { total: '9007199254740992' },
-      { expiresAt: '2026-12-04T' },
-      { resetAt: '2026-11-30T' },
-    ]) {
-      expect(editorSchema.safeParse({ ...tokenDraft, ...patch }).success).toBe(false)
-    }
+    expect(editorSchema.safeParse({ ...tokenDraft, expiresAt: '2026-12-04T' }).success).toBe(false)
   })
 
   it('retains a charge only for unchanged type and expiry with automatic renewal', () => {
@@ -143,12 +127,8 @@ describe('subscription editor schema', () => {
     expect(toSubscription(switched, server, server.id, demoClock).charge).toBeUndefined()
     expect(toSubscription(switched, undefined, 'new', demoClock).charge).toBeUndefined()
     expect(
-      toSubscription(
-        editorSchema.parse({ ...tokenDraft, resetAt: '2026-12-10T23:00' }),
-        atlas,
-        atlas.id,
-        demoClock,
-      ).charge,
+      toSubscription(editorSchema.parse({ ...tokenDraft, amount: '0' }), atlas, atlas.id, demoClock)
+        .charge,
     ).toBe(atlas.charge)
   })
 })

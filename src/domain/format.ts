@@ -1,9 +1,5 @@
 const quantity = new Intl.NumberFormat('zh-CN')
 
-export function formatQuantity(value: number): string {
-  return quantity.format(value)
-}
-
 export function formatCents(cents: number | bigint, grouped = true): string {
   const exact = BigInt(cents)
   const yuan = exact / 100n

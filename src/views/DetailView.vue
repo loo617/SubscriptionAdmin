@@ -3,7 +3,6 @@ import { ArrowLeft, Pencil } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import BillingPanel from '../components/BillingPanel.vue'
-import QuotaPanel from '../components/QuotaPanel.vue'
 import RenewPanel from '../components/RenewPanel.vue'
 import ServiceIcon from '../components/ServiceIcon.vue'
 import { daysUntil } from '../domain/time'
@@ -62,10 +61,13 @@ useShortcuts((event) => {
         ><Pencil aria-hidden="true" />编辑订阅</RouterLink
       >
     </div>
-    <div class="sb-detail-grid">
+    <div class="sb-detail-grid" :data-single="item.kind === 'token' || undefined">
       <BillingPanel :item="item" />
-      <QuotaPanel v-if="item.kind === 'token'" :quota="item.quota" />
-      <RenewPanel v-else :renew="item.renew" :days="daysUntil(item.expiresAt, store.dayClock)" />
+      <RenewPanel
+        v-if="item.kind === 'server'"
+        :renew="item.renew"
+        :days="daysUntil(item.expiresAt, store.dayClock)"
+      />
     </div>
   </section>
   <MissingView v-else />

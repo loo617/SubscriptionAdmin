@@ -28,12 +28,6 @@ export const demoSubscriptions: Subscription[] = [
     amountCents: 9900,
     renew: 'auto',
     charge: '2026-12-04',
-    quota: {
-      total: 50000,
-      remaining: 28400,
-      resetAt: '2026-11-30T00:00:00+08:00',
-      period: 'weekly',
-    },
   },
   {
     ...recorded,
@@ -58,12 +52,6 @@ export const demoSubscriptions: Subscription[] = [
     amountCents: 12900,
     renew: 'auto',
     charge: '2026-12-14',
-    quota: {
-      total: 100000,
-      remaining: 73000,
-      resetAt: '2026-12-15T08:00:00+08:00',
-      period: 'monthly',
-    },
   },
   {
     ...recorded,

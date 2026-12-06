@@ -27,14 +27,12 @@ export class SqliteRepository implements SubscriptionRepository {
     await this.db.execute(
       `INSERT INTO subscriptions (
         id, kind, name, context, expires_at, cycle, amount_cents, renew, charge_date,
-        quota_total, quota_remaining, quota_reset_at, quota_reset_period, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       ON CONFLICT(id) DO UPDATE SET
         kind = excluded.kind, name = excluded.name, context = excluded.context,
         expires_at = excluded.expires_at, cycle = excluded.cycle, amount_cents = excluded.amount_cents,
-        renew = excluded.renew, charge_date = excluded.charge_date, quota_total = excluded.quota_total,
-        quota_remaining = excluded.quota_remaining, quota_reset_at = excluded.quota_reset_at,
-        quota_reset_period = excluded.quota_reset_period, updated_at = excluded.updated_at`,
+        renew = excluded.renew, charge_date = excluded.charge_date, updated_at = excluded.updated_at`,
       [
         row.id,
         row.kind,
@@ -45,10 +43,6 @@ export class SqliteRepository implements SubscriptionRepository {
         row.amount_cents,
         row.renew,
         row.charge_date,
-        row.quota_total,
-        row.quota_remaining,
-        row.quota_reset_at,
-        row.quota_reset_period,
         row.created_at,
         row.updated_at,
       ],

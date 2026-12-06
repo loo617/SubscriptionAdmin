@@ -7,16 +7,7 @@ import FormField from '../components/FormField.vue'
 import MoneyField from '../components/MoneyField.vue'
 import SelectField from '../components/SelectField.vue'
 import { createDraft, type EditorInput, type FieldErrors } from '../domain/schema'
-import {
-  cycleLabels,
-  cycles,
-  kindLabels,
-  kinds,
-  renewLabels,
-  renewModes,
-  resetLabels,
-  resetPeriods,
-} from '../domain/types'
+import { cycleLabels, cycles, kindLabels, kinds, renewLabels, renewModes } from '../domain/types'
 import { hasCommand, useShortcuts } from '../platform/shortcuts'
 import { filterQuery } from '../router/navigation'
 import { useSubscriptionStore } from '../stores/subscriptions'
@@ -52,7 +43,6 @@ function clearFieldError(event: Event) {
   const field = (event.target as HTMLElement).dataset.field as keyof EditorInput | undefined
   if (!field) return
   delete errors.value[field]
-  if (field === 'total') delete errors.value.remaining
   if (field === 'kind') errors.value = {}
 }
 
@@ -114,7 +104,7 @@ useShortcuts((event) => {
       <div class="sb-page-heading sb-editor-heading">
         <h1 id="sb-editor-title" tabindex="-1">{{ title }}</h1>
       </div>
-      <div class="sb-editor-grid">
+      <div class="sb-editor-grid" :data-single="draft.kind === 'token' || undefined">
         <section class="sb-panel" aria-labelledby="sb-form-basics">
           <h2 id="sb-form-basics">订阅信息</h2>
           <fieldset class="sb-field-grid" :disabled="store.saving" aria-labelledby="sb-form-basics">
@@ -187,54 +177,6 @@ useShortcuts((event) => {
               :options="renewModes"
               :error="errors.renew"
               wide
-            />
-          </fieldset>
-        </section>
-        <section :hidden="draft.kind !== 'token'" class="sb-panel" aria-labelledby="sb-form-token">
-          <h2 id="sb-form-token">额度与重置</h2>
-          <fieldset
-            class="sb-field-grid"
-            :disabled="draft.kind !== 'token' || store.saving"
-            aria-labelledby="sb-form-token"
-          >
-            <FormField name="total" label="总额度" hint="Credits" :error="errors.total">
-              <template #default="{ control }">
-                <input
-                  v-bind="control"
-                  v-model="draft.total"
-                  type="text"
-                  inputmode="numeric"
-                  required
-                />
-              </template>
-            </FormField>
-            <FormField name="remaining" label="剩余额度" hint="Credits" :error="errors.remaining">
-              <template #default="{ control }">
-                <input
-                  v-bind="control"
-                  v-model="draft.remaining"
-                  type="text"
-                  inputmode="numeric"
-                  required
-                />
-              </template>
-            </FormField>
-            <DateTimeField
-              v-model="draft.resetAt"
-              name="resetAt"
-              label="下次重置"
-              :error="errors.resetAt"
-            />
-            <SelectField
-              v-model="draft.period"
-              name="period"
-              label="重置周期"
-              hint="选填"
-              :labels="resetLabels"
-              :options="resetPeriods"
-              :error="errors.period"
-              wide
-              optional
             />
           </fieldset>
         </section>
