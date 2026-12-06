@@ -21,3 +21,10 @@ SubscriptionAdmin 是面向服务器和 Token Plan 的订阅管理项目，原�
 修改原型前先阅读现有 HTML 和相关交互，沿用已有字段命名与视觉风格。修改涉及数据的功能时，检查首页、详情页和表单是否读取同一份更新后的记录。
 
 浏览器中打开 HTML 后，切换桌面端和手机端预览。验证两类订阅的新增、编辑、取消和保存，检查到期排序、金额与周期展示、额度校验，以及刷新后修改是否保留。手机端还需检查窄屏下的表单和保存入口。
+
+## macOS 应用
+
+- 应用在仓库根目录。使用 Node 24、pnpm 和 Rust 1.94 或更高版本，运行 `pnpm install --frozen-lockfile` 后用 `pnpm tauri dev` 启动。
+- 用 `pnpm dev:demo` 在浏览器打开固定日期与示例订阅。用 `pnpm dev` 验证空库起步。正式应用使用 SQLite，浏览器预览使用独立的本地存储。
+- 提交前运行 `pnpm lint`、`pnpm format:check`、`pnpm build`、`pnpm test` 和 `pnpm test:e2e`。修改 Tauri 或 SQL 后还要运行 `cargo fmt --manifest-path src-tauri/Cargo.toml --check`，并在 macOS 上验证启动、保存和重启。
+- WebKit 端到端测试覆盖 1280 和 480 像素窗口。手动验证 400 像素最小窗口的表单与保存栏，以及系统菜单、Dock 恢复和深浅色。构建与验收详见 [README.md](README.md)。

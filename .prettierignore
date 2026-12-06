@@ -1,0 +1,11 @@
+prototype/
+AGENTS.md
+prd_spec.md
+tech_spec.md
+tech_detail.md
+pnpm-lock.yaml
+src-tauri/target/
+src-tauri/gen/
+dist/
+test-results/
+playwright-report/

@@ -1,351 +1,360 @@
 # 续订簿技术方案设计概览
 
-## 1. 文档目的
+**项目** SubscriptionAdmin  
+**关联文档** [产品需求文档](prd_spec.md) · [HTML 原型](prototype/subscription-prototype.html)  
+**技术栈** Tauri 2 + Vue 3 + Vite + TypeScript + SQLite（tauri-plugin-sql）  
+**第一期目标平台** macOS 桌面端
 
-本文基于 [产品需求文档](prd_spec.md) 和 [可点击原型](prototype/subscription-prototype.html)，定义「续订簿」首个可交付版本的技术方案。
+## 1. 目标与范围
 
-选定技术栈：
+把可点击原型落地为可安装的 macOS 应用。技术栈本身支持跨端，后续可以在同一套代码上扩展其他平台：
 
-- 应用框架：Tauri 2
-- 前端：Vue 3 + Vite + TypeScript
-- 本地数据库：SQLite，通过 `@tauri-apps/plugin-sql` 访问
-- 目标平台：Windows、macOS、Linux、Android、iOS
-- 数据方式：每个应用安装实例独立本地保存，不依赖服务端
+| 阶段 | 平台 | WebView | 状态 |
+| --- | --- | --- | --- |
+| 第一期 | macOS（Apple Silicon + Intel 通用包） | WKWebView | **本期交付** |
+| 后续 | Windows / Linux | WebView2 / WebKitGTK | 预留，不开发 |
+| 后续 | iOS / Android | WKWebView / Android System WebView | 预留，不开发 |
 
-## 2. 建设目标与边界
+第一期功能范围与 PRD 一致：订阅首页（摘要 + 列表 + 筛选）、服务器详情、Token Plan 详情、新增与编辑表单、本地持久化。
 
-### 2.1 本期目标
+**第一期不做**：
 
-- 在桌面端和移动端复用同一套订阅数据模型、业务规则与页面组件。
-- 完成订阅首页、服务器详情、Token Plan 详情、新增和编辑。
-- 使用 SQLite 持久化，应用重启后保留数据。
-- 正确实现到期排序、7 天到期统计、30 天预计续费金额及 Token 额度校验。
-- 支持窄屏、触屏、桌面窗口缩放和系统深浅色模式。
+- Windows、Linux、iOS、Android 的构建与适配；PRD 中的手机端验收项顺延到移动端阶段。
+- 多设备数据同步、账号体系、到期通知、删除订阅、导入导出、多币种。第 10 节列出扩展预留。
 
-### 2.2 本期不做
+**与 PRD 的差异**：
 
-- 删除订阅、账号体系、云同步和多设备数据同步。
-- 自动获取服务器账单或 Token Plan 的真实剩余额度。
-- 自动扣款、自动续费、系统通知、托盘和开机启动。
-- 独立服务端、远程 API、在线协作和权限系统。
+- PRD 中的「手机端单列布局」在第一期用于 **macOS 窄窗口**：窗口宽度小于断点时切换为单列，保证以后上移动端时布局可以直接复用。
+- 原型切换「设备预览」时共用同一份浏览器存储。正式应用中，每台 Mac 各自持有一个本地 SQLite 库，**设备之间数据不互通**。以后上移动端如需互通，须另立云同步方案。
 
-“手机端与桌面端使用同一套代码”不表示不同设备自动共享数据。没有云同步时，每台设备拥有独立数据库。
+## 2. 技术选型
+
+| 层 | 选型 | 说明 |
+| --- | --- | --- |
+| 应用外壳 | Tauri 2.x（Rust ≥ 1.94） | 第一期只构建 macOS；使用系统 WKWebView，安装包为 MB 级；后续可扩展到其他桌面端和移动端 |
+| 前端框架 | Vue 3（`<script setup>` + Composition API） | SFC 模板贴近原型 HTML/CSS，表单用 `v-model` 双向绑定 |
+| 构建 | Vite + TypeScript（`strict`） | Tauri 官方模板支持 |
+| 路由 | vue-router 4，`createWebHashHistory` | 哈希路由不依赖自定义协议的路径回退，扩展到其他平台时行为一致 |
+| 状态 | Pinia | 单一订阅 store，首页 / 详情 / 表单读同一份数据 |
+| 持久化 | `tauri-plugin-sql`（`sqlite` feature）+ `@tauri-apps/plugin-sql` | 支持 macOS，后续平台也都支持；迁移在 Rust 侧注册 |
+| 校验 | zod | 表单校验与入库前校验共用一份 schema |
+| 日期 | dayjs + `utc` / `timezone` 插件 | 固定按 `Asia/Shanghai`（UTC+8）计算 |
+| 图标 / 字体 | lucide-vue-next，Geist 本地字体包 | 替换原型中的 unpkg 与 Google Fonts，应用离线可用 |
+| 测试 | Vitest、@vue/test-utils、Playwright | 见第 9 节 |
+| 包管理 | pnpm | |
+
+暂不引入 UI 组件库：原型已有完整视觉规范（`--sb-*` 设计令牌），自建少量组件即可，也方便以后适配移动端。
 
 ## 3. 总体架构
 
-采用“共享 TypeScript 业务核心 + 薄 Tauri 原生层”的结构：
-
-```text
-Vue 页面与组件
-    │
-    ▼
-应用状态与用例（加载、新增、编辑、筛选、取消）
-    │
-    ▼
-纯 TypeScript 领域层
-订阅模型 / 校验 / 日期计算 / 排序 / 摘要
-    │
-    ▼
-SubscriptionRepository 存储接口
-    │
-    ▼
-SqliteSubscriptionRepository
-    │
-    ▼
-Tauri SQL Plugin → SQLite
+```
+┌──────────────────────── Vue 3 前端（macOS WKWebView 内）──────────────────┐
+│  views/       HomeView · DetailView · EditorView                          │
+│  components/  SummaryCard · FilterTabs · SubscriptionRow · RenewPanel ... │
+│        │ 读 getters / 调 actions                                           │
+│  stores/      useSubscriptionStore（Pinia，唯一数据源）                    │
+│        │                                                                   │
+│  domain/      类型 · zod schema · 时间计算 · 排序 · 摘要 · 格式化（纯函数）│
+│        │                                                                   │
+│  data/        SubscriptionRepository 接口                                  │
+│               ├─ SqliteRepository   （Tauri 环境，@tauri-apps/plugin-sql）  │
+│               └─ MemoryRepository   （浏览器开发 / 单测 / E2E）            │
+└──────────────────────────────┬────────────────────────────────────────────┘
+                               │ Tauri IPC（capabilities 限权）
+┌──────────────────────────────▼────────────────────────────────────────────┐
+│  src-tauri（Rust）  tauri-plugin-sql + migrations + macOS 菜单与窗口配置   │
+│                     →  ~/Library/Application Support/<identifier>/        │
+│                        subscriptions.db                                    │
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
-职责划分：
+设计原则：
 
-- Vue：展示、表单输入、路由、交互反馈和响应式布局。
-- TypeScript 领域层：实现全部产品规则，不依赖 Vue、Tauri 或设备 API。
-- Repository：集中管理 SQL、记录映射和持久化错误，页面不直接拼接 SQL。
-- Rust：Tauri 应用启动、SQL 插件注册和数据库迁移注册，不重复实现业务规则。
-- SQLite：唯一正式数据源，负责持久化及关键数据约束。
+1. **业务逻辑全部放在 TypeScript 纯函数**（`domain/`），不依赖 Vue 与 Tauri，可直接单测。
+2. **Rust 侧只做外壳**：注册插件、迁移、权限。本期不写自定义 command。若以后需要后台任务或加密，再把仓储迁到 Rust command，前端只改 `data/` 一层。
+3. **仓储接口隔离存储**：通过 `isTauri()`（`@tauri-apps/api/core`）选择实现，`pnpm dev` 在普通浏览器里也能跑完整流程。
+4. **前端不依赖 macOS 专属能力**：macOS 特有的行为（菜单、快捷键、窗口）集中在 Rust 配置和一个 `platform/` 适配模块里，以后扩展平台时，业务代码不需要改。
 
-浏览器开发预览可提供独立的内存或 `localStorage` Repository 适配器，但其数据不与正式应用数据库混用，也不作为生产数据源。
+## 4. 目录结构
 
-## 4. 建议工程结构
-
-```text
-src/
-├── app/                    # 应用入口、路由、全局依赖注入
-├── components/             # 通用展示和表单组件
-├── pages/                  # 首页、详情、新增、编辑页面
-├── domain/
-│   ├── subscription.ts     # 类型、枚举和记录结构
-│   ├── validation.ts       # 表单及领域校验
-│   ├── dates.ts            # UTC+8 日期和相对天数
-│   ├── money.ts            # 金额解析、整数分转换和格式化
-│   └── summary.ts          # 排序、到期统计和费用汇总
-├── repositories/
-│   ├── subscription-repository.ts
-│   └── sqlite-subscription-repository.ts
-├── composables/            # 页面加载、表单和保存流程
-└── styles/                 # 设计变量、响应式和平台适配
-src-tauri/
-├── src/                    # Tauri 启动、SQL 插件与迁移注册
-├── capabilities/           # 最小权限配置
-├── migrations/             # 版本化 SQL 迁移
-└── tauri.conf.json
+```
+subscription-admin/
+├─ index.html
+├─ src/
+│  ├─ main.ts · App.vue
+│  ├─ router/index.ts
+│  ├─ stores/subscriptions.ts
+│  ├─ domain/
+│  │  ├─ types.ts          # Subscription、ServerSubscription、TokenSubscription
+│  │  ├─ schema.ts         # zod：表单输入 → 领域对象
+│  │  ├─ time.ts           # UTC+8 解析、剩余天数、Clock 注入
+│  │  ├─ sort.ts           # 到期排序
+│  │  ├─ summary.ts        # 7 天 / 30 天摘要
+│  │  └─ format.ts         # 金额、周期、日期文案
+│  ├─ data/
+│  │  ├─ repository.ts     # 接口定义
+│  │  ├─ sqlite-repository.ts
+│  │  ├─ memory-repository.ts
+│  │  ├─ mappers.ts        # 行 ⇄ 领域对象
+│  │  └─ index.ts          # 按运行环境选择实现
+│  ├─ platform/
+│  │  └─ shortcuts.ts      # 键盘快捷键（⌘N / ⌘S / Esc 等），按平台注册
+│  ├─ views/  HomeView.vue · DetailView.vue · EditorView.vue
+│  ├─ components/
+│  └─ styles/ tokens.css（迁移原型 --sb-* 变量）· base.css · layout.css
+├─ src-tauri/
+│  ├─ Cargo.toml · tauri.conf.json
+│  ├─ capabilities/default.json
+│  ├─ migrations/0001_init.sql
+│  ├─ icons/               # 应用图标（含 icon.icns）
+│  ├─ Entitlements.plist   # macOS 签名权限（按需）
+│  └─ src/lib.rs           # 插件与迁移注册、菜单
+│  # gen/android · gen/apple 在移动端阶段执行 tauri android/ios init 时生成
+├─ tests/  unit/ · e2e/
+└─ prototype/              # 保留原型作为视觉与交互基准
 ```
 
-首版不强制引入 Pinia。页面状态可通过 Vue `ref`、`computed`、 composables 和依赖注入管理；出现跨页面复杂缓存或实时事件后再评估状态库。
+## 5. 数据设计
 
-## 5. 前端页面与交互设计
+### 5.1 领域模型（TypeScript）
 
-### 5.1 路由
+字段名尽量沿用原型（`name`、`context`、`cycle`、`amount`、`renew`、`charge`、`quota.*`）。原型中拆开的「日期 + 时分」合并为一个时间字段。
 
-| 路由 | 页面 | 说明 |
-|---|---|---|
-| `/` | 订阅首页 | 摘要、筛选、到期排序列表、新增入口 |
-| `/subscriptions/new` | 新增订阅 | 空表单，默认服务器、月付、手动续费 |
-| `/subscriptions/:id` | 订阅详情 | 根据类型展示服务器或 Token Plan 信息 |
-| `/subscriptions/:id/edit` | 编辑订阅 | 从数据库记录预填最近保存的数据 |
+```ts
+type Kind = 'server' | 'token';
+type Cycle = 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
+type RenewMode = 'manual' | 'auto' | 'off';
+type ResetPeriod = 'daily' | 'weekly' | 'monthly';
 
-保存成功后进入对应详情页；新增取消返回首页，编辑取消返回该订阅详情。保存失败时停留在表单，不展示“保存成功”。
+interface SubscriptionBase {
+  id: string;            // crypto.randomUUID()
+  kind: Kind;
+  name: string;          // 去首尾空格后非空，≤ 80 字
+  context: string;       // 备注，可为空，≤ 120 字
+  expiresAt: string;     // '2026-12-02T23:59:00+08:00'
+  cycle: Cycle;
+  amountCents: number;   // 人民币分，整数 ≥ 0
+  renew: RenewMode;      // Token Plan 固定为 'auto'，表单不展示
+  charge?: string;       // 预计扣款日期 'YYYY-MM-DD'，仅来自已有记录
+  createdAt: string;
+  updatedAt: string;
+}
+interface ServerSubscription extends SubscriptionBase { kind: 'server' }
+interface TokenSubscription extends SubscriptionBase {
+  kind: 'token';
+  quota: {
+    total: number;        // Credits，正整数
+    remaining: number;    // 整数，0 ≤ remaining ≤ total
+    resetAt: string;      // '2026-11-30T00:00:00+08:00'
+    period?: ResetPeriod; // 选填
+  };
+}
+type Subscription = ServerSubscription | TokenSubscription;
+```
 
-### 5.2 组件划分
+枚举在库内存英文编码，界面用映射表显示中文（周付 / 月付 / 季付 / 半年付 / 年付；每日 / 每周 / 每月；手动续费 / 自动续费 / 到期不续费）。
 
-- `AppShell`：应用标题栏、内容容器和平台安全区。
-- `SubscriptionSummary`：30 天金额、7 天到期项和手动续费项。
-- `SubscriptionFilters`：全部、服务器、Token Plan。
-- `SubscriptionList`：列表、到期提示和空状态。
-- `SubscriptionDetail`：通用详情，组合服务器或 Token 面板。
-- `SubscriptionForm`：通用字段、校验、取消和保存。
-- `ServerFields`：服务器续费方式。
-- `TokenFields`：总额度、剩余额度、重置时间和重置周期。
-
-### 5.3 状态与数据流
-
-1. 首页进入时通过 Repository 读取全部订阅。
-2. 摘要始终根据全部记录计算，分类筛选只影响列表。
-3. 新增或编辑成功后重新读取或统一更新应用数据，再进入详情。
-4. 编辑表单使用独立草稿，取消时不修改已保存记录。
-5. 页面切回前台时刷新“今天”并重新计算到期提示和摘要。
-6. 数据库写入失败、记录不存在或数据版本不兼容时提供明确错误状态。
-
-## 6. 数据模型
-
-### 6.1 TypeScript 领域模型
-
-通用字段：
-
-| 字段 | 类型建议 | 规则 |
-|---|---|---|
-| `id` | `string` | 使用 `crypto.randomUUID()` 生成 |
-| `kind` | `'server' \| 'token'` | 订阅类型 |
-| `name` | `string` | 去首尾空格后非空 |
-| `note` | `string` | 选填，空值统一为空字符串 |
-| `expiresAt` | `string` | 带 `+08:00` 偏移的 ISO 8601 时间 |
-| `cycle` | 枚举 | 周付、月付、季付、半年付、年付 |
-| `amountMinor` | `number` | 人民币金额，以“分”存非负安全整数 |
-| `renewalMode` | `'manual' \| 'auto' \| 'off'` | 服务器由表单选择；Token 默认 `auto` |
-| `expectedChargeOn` | `string \| null` | 已有记录的预计扣款日期，`YYYY-MM-DD` |
-| `createdAt` / `updatedAt` | `string` | 创建和最后更新时间 |
-
-服务器使用通用字段及 `renewalMode`。Token Plan 额外包含：
-
-| 字段 | 类型建议 | 规则 |
-|---|---|---|
-| `totalQuota` | `number` | 正安全整数，单位 Credits |
-| `remainingQuota` | `number` | 安全整数，`0 <= remainingQuota <= totalQuota` |
-| `resetAt` | `string` | 带 `+08:00` 偏移的 ISO 8601 时间 |
-| `resetPeriod` | `'daily' \| 'weekly' \| 'monthly' \| null` | 选填 |
-
-预计扣款日期本期不在表单中编辑，不自动推算。沿用原型保存规则：仅在同类型、到期日期未变化且续费方式为自动续费时保留，其他情况清空。
-
-### 6.2 SQLite 表设计
-
-首版采用单表存储通用字段和可空类型字段，通过 `CHECK` 约束避免服务器残留 Token 数据或 Token 缺少额度数据。当前没有独立删除和复杂报表需求，无需提前拆成多表。
+### 5.2 SQLite 表结构（`migrations/0001_init.sql`）
 
 ```sql
-CREATE TABLE subscriptions (
-  id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('server', 'token')),
-  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-  note TEXT NOT NULL DEFAULT '',
-  expires_at TEXT NOT NULL,
-  cycle TEXT NOT NULL CHECK (
-    cycle IN ('weekly', 'monthly', 'quarterly', 'semiannual', 'yearly')
-  ),
-  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
-  renewal_mode TEXT NOT NULL CHECK (
-    renewal_mode IN ('manual', 'auto', 'off')
-  ),
-  expected_charge_on TEXT,
-  total_quota INTEGER,
-  remaining_quota INTEGER,
-  reset_at TEXT,
-  reset_period TEXT CHECK (
-    reset_period IS NULL OR reset_period IN ('daily', 'weekly', 'monthly')
-  ),
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id                 TEXT PRIMARY KEY,
+  kind               TEXT NOT NULL CHECK (kind IN ('server','token')),
+  name               TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  context            TEXT NOT NULL DEFAULT '',
+  expires_at         TEXT NOT NULL,                 -- ISO 8601，固定 +08:00
+  cycle              TEXT NOT NULL CHECK (cycle IN ('weekly','monthly','quarterly','semiannual','yearly')),
+  amount_cents       INTEGER NOT NULL CHECK (amount_cents >= 0),
+  renew              TEXT NOT NULL CHECK (renew IN ('manual','auto','off')),
+  charge_date        TEXT,                          -- 'YYYY-MM-DD'
+  quota_total        INTEGER,
+  quota_remaining    INTEGER,
+  quota_reset_at     TEXT,
+  quota_reset_period TEXT CHECK (quota_reset_period IN ('daily','weekly','monthly')),
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL,
   CHECK (
-    (
-      kind = 'server'
-      AND total_quota IS NULL
-      AND remaining_quota IS NULL
-      AND reset_at IS NULL
-      AND reset_period IS NULL
-    )
+    (kind = 'server' AND quota_total IS NULL AND quota_remaining IS NULL AND quota_reset_at IS NULL)
     OR
-    (
-      kind = 'token'
-      AND total_quota > 0
-      AND remaining_quota >= 0
-      AND remaining_quota <= total_quota
-      AND reset_at IS NOT NULL
-    )
+    (kind = 'token' AND quota_total > 0
+                    AND quota_remaining BETWEEN 0 AND quota_total
+                    AND quota_reset_at IS NOT NULL)
   )
 );
-
-CREATE INDEX idx_subscriptions_expires_at
-  ON subscriptions(expires_at, id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_expires_at ON subscriptions(expires_at);
 ```
 
-所有日期时间的合法性、固定 UTC+8 偏移及安全整数范围由 TypeScript 校验；数据库约束作为最后一道防线。
+要点：
 
-### 6.3 Repository 接口
+- **单表 + 可空列 + CHECK**：两种类型共用字段多、专属字段少，单表查询最简单。CHECK 是 zod 之外的第二道防线。
+- **金额存「分」**，避免浮点误差。界面用 `Intl.NumberFormat('zh-CN')` 格式化，整数金额不显示小数（与原型一致）。
+- **时间统一存带 `+08:00` 的 ISO 字符串**。格式固定后，字典序就是时间序，`ORDER BY expires_at` 可直接用。
+- 数据库文件 `sqlite:subscriptions.db`，位于 Tauri `AppConfig` 目录（macOS 上为 `~/Library/Application Support/<bundle identifier>/`）。卸载应用不会自动删除这个目录。通过 `tauri.conf.json` 的 `plugins.sql.preload` 在启动时执行迁移。
+
+### 5.3 仓储接口
 
 ```ts
 interface SubscriptionRepository {
   list(): Promise<Subscription[]>;
-  getById(id: string): Promise<Subscription | null>;
-  create(input: NewSubscription): Promise<Subscription>;
-  update(id: string, input: EditSubscription): Promise<Subscription>;
+  get(id: string): Promise<Subscription | null>;
+  upsert(sub: Subscription): Promise<void>;   // INSERT ... ON CONFLICT(id) DO UPDATE
 }
 ```
 
-实现要求：
+SQL 一律参数化（`$1, $2 …`），禁止字符串拼接。
 
-- SQL 使用参数绑定，不拼接用户输入。
-- `create` 和 `update` 成功后返回数据库中的最新记录。
-- 编辑类型时显式清除另一类型的字段，不能残留旧额度或重置信息。
-- 数据库异常映射为可读的应用错误，同时保留日志所需的原始原因。
-- 首版只有单行写入，无需引入复杂事务管理；后续拆分多表时必须使用事务。
+## 6. 业务规则实现（`domain/`）
 
-## 7. 核心业务规则
+| 规则 | 实现口径 |
+| --- | --- |
+| 剩余天数 | `days = 到期日(UTC+8) − 今天(UTC+8)`，按自然日计，忽略时分 |
+| 列表排序 | 先按 `days` 升序，同日再按到期时分升序；时间完全相同时按 `name` 兜底，保证稳定 |
+| 到期提示 | `days < 0` 已到期；`= 0` 今天到期；`1–7` 显示「N 天后」；其余不显示 |
+| 7 天内到期 | `0 ≤ days ≤ 7` 的条数；其中 `renew = 'manual'` 的条数为「需手动续费」 |
+| 未来 30 天预计续费 | `0 ≤ days ≤ 30` 且 `renew ≠ 'off'` 的 `amountCents` 求和 |
+| 筛选 | 只作用于列表；摘要始终基于全部订阅 |
+| 额度占比 | `Math.round(remaining / total × 100)` |
+| 预计扣款 | 新增记录不生成。编辑时，仅当类型、到期时间不变且 `renew = 'auto'`，才保留原 `charge`（沿用原型规则） |
+| 服务器到期未填时分 | 默认 `23:59` |
 
-### 7.1 日期与时区
+**时钟注入**：`time.ts` 暴露 `Clock` 接口，生产用系统时间，测试和演示模式用固定日期（原型固定为 2026-11-28），保证边界用例可复现。
 
-- 业务时区固定为 UTC+8，不跟随设备系统时区改变。
-- 日期时间统一保存为带 `+08:00` 偏移的 ISO 8601 字符串，避免 `datetime-local` 被误解释为设备本地时区。
-- 列表按实际到期时间升序排列；同一时间到期时以 `id` 保证稳定顺序。
-- “已到期”“今天到期”和剩余天数以 UTC+8 的自然日计算。
-- “7 天内到期”包含当天及随后 7 天；“未来 30 天”包含当天及随后第 30 天。
-- 日期计算封装为纯函数，并注入当前时间，避免在业务规则中散落 `new Date()`。
-- 应用启动、从后台恢复及跨 UTC+8 零点时刷新相关计算。
+### 表单校验（zod，按 `kind` 区分两种 schema）
 
-### 7.2 金额与额度
+- 名称：去首尾空格后非空，≤ 80 字；备注 ≤ 120 字。
+- 到期时间、重置时间：须为合法 `YYYY-MM-DDTHH:mm`，转换为 `+08:00`。
+- 金额：≥ 0，最多两位小数（`/^\d+(\.\d{1,2})?$/`），转为整数分。
+- 总额度：正安全整数；剩余额度：`0 ≤ remaining ≤ total` 的整数。
+- 校验失败时停留在表单，按字段显示错误，并聚焦第一个错误字段；保留 `aria-invalid` / `aria-describedby` 等可访问性属性。
 
-- 金额输入先按字符串检查最多两位小数，再转换为整数分，禁止直接累加浮点元值。
-- 金额允许为 0，不允许负数、非数字或超出安全整数范围。
-- 汇总时排除 `renewalMode === 'off'` 的记录。
-- Token 剩余额度允许为 0，总额度必须大于 0，剩余额度不得超过总额度。
-- 剩余额度百分比使用 `Math.round(remainingQuota / totalQuota * 100)`。
-- 金额与 Credits 的界面格式化和底层存储分离。
+## 7. 前端设计
 
-### 7.3 表单与保存
+### 7.1 路由
 
-- 前端同时执行原生必填校验和统一领域校验，避免只依赖 HTML 控件。
-- 切换订阅类型时只显示并启用当前类型字段。
-- 保存顺序为：读取草稿 → 领域校验 → Repository 写入 → 更新应用状态 → 跳转详情。
-- 任一步骤失败均不丢弃表单草稿，并保留可修正的错误提示。
-- 数据库返回的数据是保存后的唯一依据，避免页面、列表与详情出现不同版本。
+| 路径 | 页面 | 说明 |
+| --- | --- | --- |
+| `#/` | HomeView | 摘要 + 筛选 + 列表；筛选值放在 query `?kind=server` |
+| `#/subscriptions/new` | EditorView（新增） | 默认类型跟随当前筛选；周期默认月付，续费方式默认手动 |
+| `#/subscriptions/:id` | DetailView | 按 `kind` 渲染 RenewPanel 或 QuotaPanel，另含 BillingPanel |
+| `#/subscriptions/:id/edit` | EditorView（编辑） | 从 store 读取最近保存的记录预填 |
 
-## 8. Tauri 与 SQLite 配置
+- **取消**：`router.back()` 回到来源页。表单状态是组件内的局部副本，离开即丢弃，store 不受影响。
+- **保存**：`store.save()` 成功后，用 `router.replace` 跳到详情页，避免返回时又回到表单。若当前筛选与新记录类型不符，把筛选重置为「全部」（沿用原型规则）。
+- **键盘操作（macOS）**：
 
-### 8.1 插件与迁移
+  | 快捷键 | 作用 | 生效页面 |
+  | --- | --- | --- |
+  | ⌘N | 新增订阅 | 首页、详情 |
+  | ⌘E | 编辑订阅 | 详情 |
+  | ⌘S / Enter（焦点在文本或数字输入框时） | 保存 | 表单 |
+  | Esc | 取消，回到来源页 | 表单 |
+  | ⌘[ | 返回上一页 | 详情 |
 
-- 在 Rust 启动代码中注册 `tauri-plugin-sql`，仅启用 SQLite。
-- 使用版本化迁移创建和升级表结构，迁移只追加、不修改已发布版本。
-- 每次启动在 Repository 可用前完成数据库打开和迁移。
-- 首版数据库可命名为 `sqlite:subscription-admin.db`，由 Tauri 管理应用数据位置。
-- 提交 `Cargo.toml` 与 `Cargo.lock`，前端提交包管理器锁文件，保证可重复构建。
+  快捷键在 `platform/shortcuts.ts` 中注册，与应用菜单里的同名菜单项保持一致。输入法组合输入（`isComposing`）期间不触发 Enter 保存，沿用原型的做法。
 
-### 8.2 权限与安全
+### 7.2 状态管理（Pinia）
 
-- Capabilities 只开放当前窗口所需的数据库加载、查询和写入权限。
-- SQL 仅存在于 Repository 中，不向 Vue 组件暴露通用 SQL 执行入口。
-- 使用严格 CSP；生产环境加载本地打包资源，不加载第三方页面或远程脚本。
-- 不在数据库或前端代码中保存 Token API 密钥等未在 PRD 中定义的敏感信息。
-- 不为浏览器预览适配器开放任何 Tauri 原生权限。
+```ts
+state:   { items: Subscription[], loaded: boolean, filter: 'all' | Kind }
+getters: sorted, visible（受 filter 影响）, summary（基于全部）, byId(id)
+actions: load(), save(input) → schema 校验 → repository.upsert → 重新 load()
+```
 
-### 8.3 数据可靠性
+保存后重新从仓储加载，首页、详情和表单读到的都是库里的同一份最新数据，满足「三处读取同一份更新后的记录」的要求。
 
-- 每次发布升级均在旧版本数据库副本上验证迁移和回滚策略。
-- SQLite 写入错误必须反馈给用户，不能只更新内存制造保存成功的假象。
-- 示例数据通过独立 seed 模块注入，不与数据库迁移混合。
-- 后续增加导入导出时，应先校验版本和完整记录，再执行事务写入。
+### 7.3 窗口与布局
 
-## 9. 桌面端与移动端适配
+- **窗口配置**（`tauri.conf.json`）：默认大小 1080 × 720，最小 400 × 560，允许调整大小；标题为「续订簿」。
+- **布局随窗口宽度切换**：原型通过 `data-device` 手动切换；正式应用改为按窗口宽度自动切换，断点沿用原型的 `630px`。
+  - 窄窗口（< 630px）：单列；列表行内把周期并入金额下方（原型的 `.sb-mobile-cycle`）；表单底部固定保存栏。
+  - 宽窗口（≥ 630px）：列表按列展示「服务 / 到期 / 周期 / 金额」；详情和表单两栏，左边订阅信息，右边类型专属信息。
+- 原型的设计令牌（`--sb-paper`、`--sb-accent` 等）原样迁到 `styles/tokens.css`；类名前缀 `sb-` 保留，组件用 `scoped` 样式。
+- **深浅色**跟随 macOS 系统外观（原型已用 `color-scheme: light dark`）。
+- **macOS 体验细节**：
+  - 保留 Tauri 在 macOS 上的默认菜单，其中「编辑」菜单保证输入框里 ⌘C / ⌘V / ⌘Z 可用；另加「文件 › 新增订阅（⌘N）」。
+  - 关闭最后一个窗口时，应用保持在 Dock 中（macOS 惯例）；点击 Dock 图标时重新显示窗口。
+  - 文字用系统字体回退链（原型中的 `-apple-system`、`PingFang SC`），Geist 字体随应用打包。
+- 移动端专属适配（安全区、软键盘、返回键、触控热区）顺延到移动端阶段。原型里的 `@media (pointer: coarse)` 和 `inputmode` 属性先保留，不影响桌面端。
 
-- 复用原型的信息层级和视觉变量，生产环境通过真实 viewport/container 宽度切换布局，不保留“设备预览”按钮作为业务功能。
-- 窄屏使用单列详情和表单；桌面端使用列表字段并排、详情与表单双栏布局。
-- 触屏交互目标至少保持约 44px 高度，输入框字号避免触发移动 Safari 自动放大。
-- 适配 iOS 安全区、Android 返回行为、软键盘遮挡及横竖屏变化。
-- 验证 `datetime-local`、数字键盘、焦点管理和校验提示在系统 WebView 中的表现。
-- 对原型中的 `light-dark()`、`color-mix()`、`:has()` 和容器查询建立目标系统兼容性基线；不满足最低系统版本时提供降级样式。
-- 桌面端验证窗口缩放、键盘导航和焦点顺序；移动端验证所有保存入口无需横向滚动即可操作。
+### 7.4 组件清单
 
-## 10. 测试与验收
+`SummaryCard`（30 天金额、7 天到期、手动续费数、时间轴刻度）· `FilterTabs` · `SubscriptionRow` · `ExpiryChip` · `RenewPanel` · `QuotaPanel`（进度条，`role="meter"`）· `BillingPanel` · `FormField` / `DateTimeField` / `MoneyField` / `SelectField` · `EmptyState` · `SaveStatus`（`aria-live` 提示「订阅已新增 / 已保存」）
 
-### 10.1 自动化测试
+## 8. 安全与配置
 
-- 领域单元测试：合法及非法日期、UTC+8 跨日、到期边界、稳定排序、金额精度、30 天汇总、7 天统计、额度为 0 和额度越界。
-- Repository 测试：新增后读取、编辑预填、类型切换清理字段、预计扣款保留规则、重启后的数据恢复、迁移执行。
-- 组件测试：类型切换、必填提示、取消不保存、保存失败保留草稿。
-- 浏览器端到端测试：新增/编辑服务器、新增/编辑 Token Plan、筛选不影响摘要、刷新后保留预览数据。
+- **Capabilities**（`src-tauri/capabilities/default.json`）：只开放 `core:default`、`sql:default`（含 load / select / close）和 `sql:allow-execute`，不开放文件系统、shell 和 HTTP 插件。
+- **CSP**：`default-src 'self'`，不加载远程脚本、字体和图片。原型依赖的 unpkg（lucide、floating-ui）和 Google Fonts 全部改为本地打包。
+- 本期不涉及敏感凭据，SQLite 不加密。以后如需记录面板密码、API Key 等，另行评估 macOS 钥匙串（Keychain）方案。
+- 应用不需要网络、摄像头或通讯录等权限；如果走 Mac App Store 渠道，需开启 App Sandbox，并确认数据库目录在沙盒容器内仍可读写。
 
-### 10.2 原生端验收矩阵
+## 9. 测试与验收
 
-至少在以下环境执行真实应用验收，而不只运行 Vite 页面：
+| 层级 | 工具 | 覆盖 |
+| --- | --- | --- |
+| 领域单测 | Vitest | 排序（同日不同时分、跨年）；摘要边界（`days` = −1 / 0 / 7 / 8 / 30 / 31，`off` 排除）；占比取整；校验（金额 0、负数、三位小数；剩余 = 0、剩余 > 总额、总额 = 0）；预计扣款保留规则 |
+| 仓储测试 | Vitest | MemoryRepository 与 mappers 往返一致；SQLite 的 CHECK 约束通过 Tauri 环境冒烟测试验证 |
+| 组件测试 | @vue/test-utils | 表单切换类型时专属字段的显隐与禁用；错误提示与聚焦 |
+| E2E | Playwright（Vite 网页版 + MemoryRepository/localStorage，使用 **WebKit** 引擎，尽量接近 WKWebView） | PRD 第 6 节验收场景（手机端项除外），在宽窗口 1280px 与窄窗口 480px 两种视口下各跑一遍 |
+| 应用冒烟 | 手动清单 | 在 Apple Silicon 和 Intel 各一台 Mac 上测试，覆盖最低支持版本和最新版本的 macOS：<br>• 新增、编辑、取消、保存，退出重开后数据仍在<br>• 窄窗口下的表单与保存入口<br>• 日期时间选择器、快捷键、编辑菜单可用<br>• 深浅色切换 |
 
-- Windows + WebView2
-- macOS + WKWebView
-- Linux + WebKitGTK
-- Android 真机或模拟器
-- iOS 真机或模拟器
+Tauri 官方的 WebDriver 方案（tauri-driver）目前不支持 macOS，打包后应用的端到端测试以手动清单为主。
 
-每个平台覆盖：启动空库、创建两类订阅、编辑、取消、强制退出后重开、日期/数字输入、深浅色和窄屏布局。移动端额外覆盖后台恢复、旋转、软键盘和应用升级后的数据保留。
+## 10. 构建、发布与扩展预留
 
-## 11. 构建与发布
+**开发命令**：`pnpm tauri dev`（macOS 应用）；`pnpm dev` 为纯浏览器模式。
 
-- 前端统一通过 Vite 构建，Tauri 将静态资源打包进应用。
-- 桌面端在对应操作系统执行构建、签名和安装包验证。
-- Android 使用 Android SDK/Studio 完成构建与签名；iOS 使用 Xcode 完成构建、签名和真机验证。
-- CI 至少执行格式检查、TypeScript 类型检查、领域测试和前端生产构建。
-- 发布流水线按平台生成制品，并记录应用版本、数据库迁移版本和提交版本。
-- 首个公开版本前验证干净安装、旧版本升级、签名后启动以及数据库路径权限。
+**构建**：
 
-## 12. 实施顺序
+- `pnpm tauri build --target universal-apple-darwin`，产出同时支持 Apple Silicon 和 Intel 的 `.app` 和 `.dmg`。
+- 需要 Xcode Command Line Tools，以及 Rust 的 `aarch64-apple-darwin` 和 `x86_64-apple-darwin` 两个编译目标。
+- 在 `tauri.conf.json` 的 `bundle.macOS.minimumSystemVersion` 中写明最低支持版本（建议 macOS 13 Ventura）。
+- CI 使用 GitHub Actions 的 macOS runner + `tauri-action`。
 
-1. **工程骨架**：建立 Tauri 2、Vue 3、Vite、TypeScript 和 SQLite 插件，跑通桌面及移动开发构建。
-2. **领域核心**：实现模型、校验、UTC+8 日期、金额、排序和摘要，并覆盖边界测试。
-3. **持久化**：实现迁移、Repository、错误处理和重启恢复。
-4. **页面流程**：完成首页、详情、新增、编辑和取消，复用原型视觉与响应式规则。
-5. **双端适配**：处理触屏、安全区、软键盘、WebView 差异和平台返回行为。
-6. **发布验证**：完成迁移升级、签名、安装包及各平台验收。
+**签名与分发**：
 
-建议第一阶段先用一条完整链路验证技术风险：启动空 SQLite 数据库 → 新增 Token Plan → 剩余额度保存为 0 → 重启 → 编辑 → 首页重新计算，并在桌面与至少一个移动平台实际运行。
+- 默认走官网或直接分发 `.dmg`：使用 Developer ID Application 证书签名，并经 Apple 公证（notarization），否则其他用户首次打开时会被 Gatekeeper 拦截。需要 Apple Developer Program 账号。
+- 如果改走 Mac App Store，需要另配沙盒权限（entitlements）和 App Store 证书，审核周期也要计入排期（见第 13 节）。
 
-## 13. 关键决策记录
+**扩展预留**（不在本期开发）：
 
-| 决策 | 结论 | 原因 |
-|---|---|---|
-| 双端容器 | Tauri 2 | 单套 Web 前端覆盖桌面、Android 和 iOS |
-| 前端框架 | Vue 3 + Vite + TypeScript | 适合表单型应用，模板和响应式状态实现直接 |
-| 业务规则位置 | 共享 TypeScript 领域层 | 避免 Rust/TypeScript 双重实现，便于测试 |
-| 正式存储 | SQLite | 支持迁移、约束、可靠持久化和后续查询扩展 |
-| 原生层职责 | 启动、插件、迁移和系统能力 | 保持薄原生层，降低 Rust 学习及维护成本 |
-| 数据同步 | 本期不支持 | PRD 仅要求本地保存，不引入服务端和账号体系 |
-| 状态管理 | 首版不强制 Pinia | 当前状态规模较小，避免不必要的架构复杂度 |
+| 方向 | 预留方式 |
+| --- | --- |
+| 到期通知 | `tauri-plugin-notification`；在 `domain/` 中补「提醒计划」计算 |
+| 多设备同步 | 每条记录已有 `updated_at`；以后可增加 `deleted_at`（软删除）和同步服务 |
+| 删除 / 归档 | 迁移 `0002` 增加 `archived_at` 列 |
+| 导入导出 | JSON 格式与领域模型一致，复用 zod schema 校验 |
+| 自动更新 | `tauri-plugin-updater`（直接分发渠道适用） |
+| 记住窗口大小和位置 | `tauri-plugin-window-state` |
+| Windows / Linux | 补充对应平台的构建、签名和 WebView 兼容性验证；业务代码不变 |
+| iOS / Android | 执行 `tauri ios init` / `tauri android init`；补移动端适配（安全区、软键盘、返回键）；完成 PRD 手机端验收项 |
 
-## 14. 参考资料
+## 11. 风险与对策
 
-- [Tauri 2 官方文档](https://v2.tauri.app/start/)
-- [Tauri SQL Plugin](https://v2.tauri.app/plugin/sql/)
-- [Vue 3 工具链](https://vuejs.org/guide/scaling-up/tooling.html)
-- [Vite 官方文档](https://vite.dev/guide/)
+| 风险 | 影响 | 对策 |
+| --- | --- | --- |
+| WKWebView 版本跟随系统 | 原型用的 `light-dark()` 要求 WebKit 达到 Safari 17.5 的版本；Safari 没有更新的旧版 macOS 会失去配色 | 用 PostCSS 插件把 `light-dark()` 降级为 `prefers-color-scheme` 变量；明确最低系统版本，并在该版本上冒烟测试 |
+| `datetime-local` 原生控件 | WKWebView 上可用，但样式和交互与原型不完全一致；以后扩展到 WebKitGTK 等平台时差异更大 | `DateTimeField` 封装为日期 + 时分两个控件，第一期用原生控件，必要时再自绘选择器 |
+| 签名与公证 | 没有签名公证的包会被 Gatekeeper 拦截；证书申请需要时间 | 在 M0 阶段就申请 Apple Developer 账号，并在 CI 中跑通一次签名和公证 |
+| 以后扩展平台时返工 | 如果第一期写死 macOS 行为，后续平台要改业务代码 | 平台相关代码集中在 `platform/` 和 Rust 配置里；保留窄窗口单列布局，作为移动端的基础 |
+| 用户以为数据会同步 | 预期落差 | 在 PRD 和应用内明确说明「数据仅保存在本机」 |
+| SQLite 迁移出错 | 升级后数据丢失 | 迁移只增不改、在事务中执行；发布前用上一版的库做升级测试 |
+
+## 12. 里程碑
+
+| 阶段 | 内容 | 产出 |
+| --- | --- | --- |
+| M0 脚手架与签名打通 | `create-tauri-app`（Vue + TS），接入 SQL 插件与迁移；在最低支持版本的 macOS 上验证原型 CSS 和日期控件；在 CI 中跑通通用包的构建、签名和公证 | 可安装的 macOS 空壳和兼容性结论 |
+| M1 领域与数据层 | `domain/`、zod schema、两个仓储实现、Pinia store，配齐单测 | 规则单测全部通过 |
+| M2 页面实现 | 首页、详情、表单；迁移原型样式与组件 | 浏览器模式下跑通 PRD 全部流程 |
+| M3 macOS 体验 | 窄窗口和宽窗口两种布局、菜单与快捷键、深浅色、Dock 行为 | 两种窗口宽度下 E2E 通过 |
+| M4 打包与验收 | 签名并公证的 `.dmg`，在两种芯片上完成冒烟清单 | 可分发版本与验收记录 |
+
+## 13. 待确认事项
+
+1. PRD 需要同步调整：第一期只交付 macOS，手机端的验收项顺延；窄窗口单列布局是否作为第一期的验收内容？
+2. 分发渠道选直接分发 `.dmg`（需要签名和公证），还是 Mac App Store（需要沙盒和审核）？
+3. 最低支持的 macOS 版本（建议 13 Ventura）；是否需要支持 Intel Mac，还是只做 Apple Silicon？
+4. 首次启动是否预置示例数据和固定演示日期，还是只在开发模式或演示模式中提供？
+5. 新增和编辑表单不录入「预计扣款日期」，正式版中这个字段从哪里来，是否要开放编辑？
+6. PRD 未包含删除订阅，正式版是否需要？
+7. 是否接受「数据仅存本机、各设备不互通」？（第一期只有 macOS，影响较小；扩展到移动端前必须定下来）
