@@ -2,8 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import EditorView from '../../src/views/EditorView.vue'
 import { useSubscriptionStore } from '../../src/stores/subscriptions'
+import EditorView from '../../src/views/EditorView.vue'
 
 async function setup() {
   const router = createRouter({
@@ -22,17 +22,28 @@ afterEach(() => {
 })
 
 describe('EditorView', () => {
-  it('hides and disables server renewal fields when Token Plan is selected', async () => {
+  it('keeps renewal fields enabled for Token Plan and switches default renew mode when untouched', async () => {
     const wrapper = await setup()
     try {
       expect(wrapper.find('#sb-form-token').exists()).toBe(false)
-      expect(wrapper.get('#sb-field-renew').isVisible()).toBe(true)
+      const renewSelect = wrapper.get<HTMLSelectElement>('#sb-field-renew')
+      expect(renewSelect.isVisible()).toBe(true)
+      expect(renewSelect.element.value).toBe('manual')
       expect(wrapper.get('#sb-form-server + fieldset').attributes('disabled')).toBeUndefined()
-      expect(wrapper.get('.sb-editor-grid').attributes('data-single')).toBeUndefined()
+
       await wrapper.get('#sb-field-kind').setValue('token')
-      expect(wrapper.get('#sb-field-renew').isVisible()).toBe(false)
-      expect(wrapper.get('#sb-form-server + fieldset').attributes('disabled')).toBeDefined()
-      expect(wrapper.get('.sb-editor-grid').attributes('data-single')).toBe('true')
+      await flushPromises()
+      expect(renewSelect.isVisible()).toBe(true)
+      expect(renewSelect.element.value).toBe('auto')
+      expect(wrapper.get('#sb-form-server + fieldset').attributes('disabled')).toBeUndefined()
+
+      await renewSelect.setValue('off')
+      await wrapper.get('#sb-field-kind').setValue('server')
+      await flushPromises()
+      expect(renewSelect.element.value).toBe('off')
+
+      expect(wrapper.find('#sb-field-charge').exists()).toBe(true)
+      expect(wrapper.find('input[name="muteReminder"]').exists()).toBe(true)
     } finally {
       wrapper.unmount()
     }

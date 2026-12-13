@@ -3,7 +3,12 @@ import type { Subscription } from '../domain/types'
 
 const timestamp = '2026-11-28T12:00:00+08:00'
 export const demoClock = fixedClock(timestamp)
-const recorded = { createdAt: timestamp, updatedAt: timestamp }
+const recorded = {
+  status: 'active' as const,
+  muteReminder: false,
+  createdAt: timestamp,
+  updatedAt: timestamp,
+}
 
 export const demoSubscriptions: Subscription[] = [
   {

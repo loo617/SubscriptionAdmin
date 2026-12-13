@@ -10,3 +10,14 @@ export function sortByExpiry(items: readonly Subscription[]): Subscription[] {
       a.id.localeCompare(b.id),
   )
 }
+
+export function sortArchived(items: readonly Subscription[]): Subscription[] {
+  return [...items].sort(
+    (a, b) =>
+      (b.archivedAt ?? '').localeCompare(a.archivedAt ?? '') ||
+      b.updatedAt.localeCompare(a.updatedAt) ||
+      b.expiresAt.localeCompare(a.expiresAt) ||
+      names.compare(a.name, b.name) ||
+      a.id.localeCompare(b.id),
+  )
+}

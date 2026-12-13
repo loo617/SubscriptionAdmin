@@ -8,6 +8,7 @@ export function summarize(items: readonly Subscription[], clock: Clock) {
   let amountCents = 0n
 
   for (const item of items) {
+    if (item.status !== 'active') continue
     const days = daysUntil(item.expiresAt, clock)
     if (days < 0 || days > 30) continue
     dueInMonth.push({ id: item.id, days })

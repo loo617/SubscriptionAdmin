@@ -1,5 +1,6 @@
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
+import type { Cycle } from './types'
 
 dayjs.extend(utc)
 
@@ -27,8 +28,19 @@ export function fromInputValue(value: string): string | null {
   return Number.isFinite(date.getTime()) && toIso8601Cst(date) === iso ? iso : null
 }
 
+export function fromDateInputValue(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01') {
+    return null
+  }
+  return fromInputValue(`${value}T00:00`) ? value : null
+}
+
 export function currentDate(clock: Clock): string {
   return toIso8601Cst(clock.now()).slice(0, 10)
+}
+
+export function currentTimeHHmm(clock: Clock): string {
+  return toIso8601Cst(clock.now()).slice(11, 16)
 }
 
 export function dateAfter(date: string, days: number): string {
@@ -37,4 +49,53 @@ export function dateAfter(date: string, days: number): string {
 
 export function daysUntil(expiresAt: string, clock: Clock): number {
   return (Date.parse(expiresAt.slice(0, 10)) - Date.parse(currentDate(clock))) / DAY_MS
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+export function addMonthsClamped(date: string, months: number): string {
+  const [year, month, day] = date.slice(0, 10).split('-').map(Number)
+  const totalMonths = year * 12 + (month - 1) + months
+  const nextYear = Math.floor(totalMonths / 12)
+  const nextMonth = (totalMonths % 12) + 1
+  const nextDay = Math.min(day, daysInMonth(nextYear, nextMonth))
+  return `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`
+}
+
+export function nextExpiryDate(expiresAt: string, cycle: Cycle): string {
+  const date = expiresAt.slice(0, 10)
+  const suffix = expiresAt.slice(10)
+  let nextDate: string
+  switch (cycle) {
+    case 'weekly':
+      nextDate = dateAfter(date, 7)
+      break
+    case 'monthly':
+      nextDate = addMonthsClamped(date, 1)
+      break
+    case 'quarterly':
+      nextDate = addMonthsClamped(date, 3)
+      break
+    case 'semiannual':
+      nextDate = addMonthsClamped(date, 6)
+      break
+    case 'yearly':
+      nextDate = addMonthsClamped(date, 12)
+      break
+  }
+  return `${nextDate}${suffix}`
+}
+
+export function shiftChargeDate(
+  previousExpiresAt: string,
+  nextExpiresAt: string,
+  previousCharge?: string,
+): string | undefined {
+  if (!previousCharge) return undefined
+  const offsetDays = Math.round(
+    (Date.parse(previousCharge) - Date.parse(previousExpiresAt.slice(0, 10))) / DAY_MS,
+  )
+  return dateAfter(nextExpiresAt.slice(0, 10), offsetDays)
 }

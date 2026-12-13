@@ -4,6 +4,7 @@
   --sb-soft: light-dark(#eee9f8, #30263f);
   --sb-ink: light-dark(#211932, #f2edf9);
   --sb-muted: light-dark(#655b76, #bdb1ce);
+  --sb-muted-bg: light-dark(#ece8f3, #312940);
   --sb-line: light-dark(#e5deef, #453950);
   --sb-accent: light-dark(#5a369c, #c6a7ff);
   --sb-deep: light-dark(#362460, #332357);
@@ -13,5 +14,8 @@
   --sb-warm-bg: light-dark(#fcece2, #482b2a);
   --sb-green: light-dark(#266443, #a7dfb5);
   --sb-green-bg: light-dark(#e9f4eb, #233a31);
+  --sb-danger: light-dark(#b42318, #fca5a5);
+  --sb-danger-bg: light-dark(#fef2f2, #451c20);
+  --sb-danger-line: light-dark(#f5c2c0, #7f2e35);
   color-scheme: light dark;
 }

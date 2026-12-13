@@ -21,10 +21,10 @@ export function hasCommand(event: KeyboardEvent, key: string) {
   )
 }
 
-export function useNewSubscriptionShortcut(action: () => void) {
+function useMenuOrCommandShortcut(key: string, menuEvent: string, action: () => void) {
   if (!isTauri()) {
     useShortcuts((event) => {
-      if (!hasCommand(event, 'n')) return
+      if (!hasCommand(event, key)) return
       event.preventDefault()
       action()
     })
@@ -35,15 +35,23 @@ export function useNewSubscriptionShortcut(action: () => void) {
   let unlisten: (() => void) | undefined
   onMounted(async () => {
     try {
-      const cleanup = await listen('menu:new-subscription', action)
+      const cleanup = await listen(menuEvent, action)
       if (unmounted) cleanup()
       else unlisten = cleanup
     } catch (error) {
-      console.error('Could not listen for the new subscription menu item', error)
+      console.error(`Could not listen for ${menuEvent}`, error)
     }
   })
   onUnmounted(() => {
     unmounted = true
     unlisten?.()
   })
+}
+
+export function useNewSubscriptionShortcut(action: () => void) {
+  useMenuOrCommandShortcut('n', 'menu:new-subscription', action)
+}
+
+export function useSettingsShortcut(action: () => void) {
+  useMenuOrCommandShortcut(',', 'menu:open-settings', action)
 }

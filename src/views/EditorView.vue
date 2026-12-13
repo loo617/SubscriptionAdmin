@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft } from 'lucide-vue-next'
-import { nextTick, reactive, ref } from 'vue'
+import { nextTick, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import DateTimeField from '../components/DateTimeField.vue'
 import FormField from '../components/FormField.vue'
@@ -9,7 +9,7 @@ import SelectField from '../components/SelectField.vue'
 import { createDraft, type EditorInput, type FieldErrors } from '../domain/schema'
 import { cycleLabels, cycles, kindLabels, kinds, renewLabels, renewModes } from '../domain/types'
 import { hasCommand, useShortcuts } from '../platform/shortcuts'
-import { filterQuery } from '../router/navigation'
+import { overviewQuery } from '../router/navigation'
 import { useSubscriptionStore } from '../stores/subscriptions'
 import MissingView from './MissingView.vue'
 
@@ -18,12 +18,22 @@ const router = useRouter()
 const store = useSubscriptionStore()
 const previous = props.id ? store.byId(props.id) : undefined
 const draft = reactive(createDraft(store.filter, previous))
+const renewTouched = ref(Boolean(previous))
 const errors = ref<FieldErrors>({})
 const form = ref<HTMLFormElement>()
 const title = props.id ? '编辑订阅' : '新增订阅'
 
 store.saveError = ''
 onBeforeRouteLeave(() => !store.saving)
+
+watch(
+  () => draft.kind,
+  (kind) => {
+    if (!renewTouched.value) {
+      draft.renew = kind === 'token' ? 'auto' : 'manual'
+    }
+  },
+)
 
 function cancel() {
   if (store.saving) return
@@ -32,7 +42,7 @@ function cancel() {
   if (source?.name === 'home' || source?.name === 'detail') {
     router.back()
   } else {
-    const query = filterQuery(store.filter)
+    const query = overviewQuery(store.filter, previous?.status ?? store.statusView)
     void router.replace(
       props.id ? { name: 'detail', params: { id: props.id }, query } : { name: 'home', query },
     )
@@ -44,6 +54,12 @@ function clearFieldError(event: Event) {
   if (!field) return
   delete errors.value[field]
   if (field === 'kind') errors.value = {}
+  if (field === 'renew') renewTouched.value = true
+}
+
+function clearCharge() {
+  draft.charge = ''
+  delete errors.value.charge
 }
 
 async function save() {
@@ -54,7 +70,7 @@ async function save() {
     await router.replace({
       name: 'detail',
       params: { id: result.subscription.id },
-      query: filterQuery(filter),
+      query: overviewQuery(filter, result.subscription.status),
     })
     return
   }
@@ -100,11 +116,12 @@ useShortcuts((event) => {
       novalidate
       @submit.prevent="save"
       @input="clearFieldError"
+      @change="clearFieldError"
     >
       <div class="sb-page-heading sb-editor-heading">
         <h1 id="sb-editor-title" tabindex="-1">{{ title }}</h1>
       </div>
-      <div class="sb-editor-grid" :data-single="draft.kind === 'token' || undefined">
+      <div class="sb-editor-grid">
         <section class="sb-panel" aria-labelledby="sb-form-basics">
           <h2 id="sb-form-basics">订阅信息</h2>
           <fieldset class="sb-field-grid" :disabled="store.saving" aria-labelledby="sb-form-basics">
@@ -155,20 +172,34 @@ useShortcuts((event) => {
               :error="errors.cycle"
             />
             <MoneyField v-model="draft.amount" :error="errors.amount" />
+            <FormField
+              name="charge"
+              label="预计扣款日期"
+              hint="选填 · UTC+8"
+              :error="errors.charge"
+              wide
+            >
+              <template #default="{ control }">
+                <div class="sb-date-clear-row">
+                  <input
+                    v-bind="control"
+                    v-model="draft.charge"
+                    type="date"
+                    min="1900-01-01"
+                    max="9999-12-31"
+                  />
+                  <button v-if="draft.charge" class="sb-action" type="button" @click="clearCharge">
+                    清空
+                  </button>
+                </div>
+              </template>
+            </FormField>
           </fieldset>
         </section>
 
-        <section
-          :hidden="draft.kind !== 'server'"
-          class="sb-panel"
-          aria-labelledby="sb-form-server"
-        >
-          <h2 id="sb-form-server">续费设置</h2>
-          <fieldset
-            class="sb-field-grid"
-            :disabled="draft.kind !== 'server' || store.saving"
-            aria-labelledby="sb-form-server"
-          >
+        <section class="sb-panel" aria-labelledby="sb-form-server">
+          <h2 id="sb-form-server">续费与提醒</h2>
+          <fieldset class="sb-field-grid" :disabled="store.saving" aria-labelledby="sb-form-server">
             <SelectField
               v-model="draft.renew"
               name="renew"
@@ -178,6 +209,20 @@ useShortcuts((event) => {
               :error="errors.renew"
               wide
             />
+            <div class="sb-field sb-field-wide">
+              <label class="sb-toggle">
+                <input
+                  v-model="draft.muteReminder"
+                  type="checkbox"
+                  name="muteReminder"
+                  data-field="muteReminder"
+                />
+                <span class="sb-toggle-copy">
+                  <span class="sb-toggle-title">静音到期提醒</span>
+                  <span class="sb-toggle-desc">开启后，此订阅不触发系统到期通知。</span>
+                </span>
+              </label>
+            </div>
           </fieldset>
         </section>
       </div>
