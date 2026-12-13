@@ -1,20 +1,34 @@
 <script setup lang="ts">
-import { ChevronRight } from 'lucide-vue-next'
+import { BellOff, ChevronRight } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
 import { formatCents, formatTime } from '../domain/format'
-import { cycleLabels, kindLabels, type Filter, type Subscription } from '../domain/types'
-import { filterQuery } from '../router/navigation'
+import {
+  cycleLabels,
+  kindLabels,
+  renewLabels,
+  renewTones,
+  type Filter,
+  type StatusView,
+  type Subscription,
+} from '../domain/types'
+import { overviewQuery } from '../router/navigation'
 import ExpiryChip from './ExpiryChip.vue'
 import ServiceIcon from './ServiceIcon.vue'
 
-defineProps<{ item: Subscription; days: number; today: string; filter: Filter }>()
+defineProps<{
+  item: Subscription
+  days: number
+  today: string
+  filter: Filter
+  statusView: StatusView
+}>()
 </script>
 
 <template>
   <li :data-kind="item.kind">
     <RouterLink
       class="sb-row-button"
-      :to="{ name: 'detail', params: { id: item.id }, query: filterQuery(filter) }"
+      :to="{ name: 'detail', params: { id: item.id }, query: overviewQuery(filter, statusView) }"
     >
       <span class="sb-service">
         <ServiceIcon :kind="item.kind" />
@@ -33,7 +47,21 @@ defineProps<{ item: Subscription; days: number; today: string; filter: Filter }>
           }}</time
           ><span class="sb-inline-label"> 到期</span></span
         >
-        <ExpiryChip :days="days" />
+        <span class="sb-row-badges">
+          <ExpiryChip v-if="item.status === 'active'" :days="days" />
+          <span v-else class="sb-chip" data-tone="muted">已归档</span>
+          <span class="sb-chip" :data-tone="renewTones[item.renew]">{{
+            renewLabels[item.renew]
+          }}</span>
+          <span
+            v-if="item.status === 'active' && item.muteReminder"
+            class="sb-mute-badge"
+            title="已静音提醒"
+            aria-label="已静音提醒"
+          >
+            <BellOff aria-hidden="true" />
+          </span>
+        </span>
       </span>
       <span class="sb-cycle">{{ cycleLabels[item.cycle] }}</span>
       <span class="sb-amount"
